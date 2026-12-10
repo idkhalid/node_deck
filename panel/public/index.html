@@ -2,7 +2,7 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>NodeDeck — Multi-VPS Panel</title>
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -26,7 +26,14 @@
     };
   </script>
   <style>
+    html, body {
+      overscroll-behavior-y: contain;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
     .tabular-nums { font-variant-numeric: tabular-nums; }
+    .safe-top { padding-top: env(safe-area-inset-top); }
+    .safe-bottom { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
     @keyframes pulse-dot {
       0%, 100% { opacity: 1; }
       50% { opacity: 0.45; }
@@ -34,10 +41,10 @@
     .animate-pulse-dot { animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
   </style>
 </head>
-<body class="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 antialiased selection:bg-emerald-500/20">
+<body class="min-h-screen overflow-x-hidden bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 antialiased selection:bg-emerald-500/20">
 
   <!-- Top Navigation Bar (Sticky on Mobile & Desktop) -->
-  <header class="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
+  <header class="safe-top sticky top-0 z-30 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
     <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
       <div class="flex items-center gap-3">
         <div class="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900">
@@ -74,12 +81,19 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
           </svg>
         </button>
+
+        <!-- Lock / Clear Saved Session -->
+        <button id="lock-btn" onclick="lockPanel()" title="Lock Panel (Clear Saved Token)" class="hidden h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-100 active:scale-95 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </button>
       </div>
     </div>
   </header>
 
   <!-- Main Content: 2x2 Grid on Desktop, 1 Column Stack on Mobile -->
-  <main class="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-7">
+  <main class="safe-bottom mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-7">
     <div id="vps-grid" class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
       <!-- Cards rendered by JS -->
     </div>
@@ -142,11 +156,11 @@
       <form onsubmit="saveServerConfig(event)" class="mt-4 space-y-3">
         <div>
           <label class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300">Display Name</label>
-          <input id="cfg-name" type="text" required class="h-10 w-full rounded-xl border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
+          <input id="cfg-name" type="text" required class="h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-base sm:h-10 sm:text-sm dark:border-zinc-700 dark:bg-zinc-950" />
         </div>
         <div>
           <label class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300">Provider (or <code class="text-[11px]">provider:account</code>)</label>
-          <input id="cfg-provider" type="text" list="provider-presets" placeholder="e.g. contabo:akun1 or biznetgio:akun1" class="h-10 w-full rounded-xl border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
+          <input id="cfg-provider" type="text" list="provider-presets" placeholder="e.g. contabo:akun1 or biznetgio:akun1" class="h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-base sm:h-10 sm:text-sm dark:border-zinc-700 dark:bg-zinc-950" />
           <datalist id="provider-presets">
             <option value="biznetgio"></option>
             <option value="biznetgio:akun1"></option>
@@ -159,11 +173,11 @@
         </div>
         <div>
           <label class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300">Provider Instance ID</label>
-          <input id="cfg-instance-id" type="text" placeholder="e.g. 12345 or OpenStack UUID" class="h-10 w-full rounded-xl border border-zinc-300 bg-white px-3 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950" />
+          <input id="cfg-instance-id" type="text" placeholder="e.g. 12345 or OpenStack UUID" class="h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 font-mono text-base sm:h-10 sm:text-xs dark:border-zinc-700 dark:bg-zinc-950" />
         </div>
         <div>
           <label class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300">Display IP (Masked)</label>
-          <input id="cfg-ip" type="text" placeholder="e.g. 103.150.xxx.12" class="h-10 w-full rounded-xl border border-zinc-300 bg-white px-3 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950" />
+          <input id="cfg-ip" type="text" placeholder="e.g. 103.150.xxx.12" class="h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 font-mono text-base sm:h-10 sm:text-xs dark:border-zinc-700 dark:bg-zinc-950" />
         </div>
         <div class="grid grid-cols-2 gap-3 pt-2">
           <button type="button" onclick="closeConfigModal()" class="h-11 rounded-xl border border-zinc-200 bg-white text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Cancel</button>
@@ -179,7 +193,7 @@
       <h3 class="text-base font-semibold">Unlock NodeDeck</h3>
       <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Enter your <code class="rounded bg-zinc-200 px-1 dark:bg-zinc-800">PANEL_SECRET</code> token to access this dashboard.</p>
       <form onsubmit="submitPanelAuth(event)" class="mt-4 space-y-3">
-        <input id="auth-token-input" type="password" required placeholder="Panel Bearer Token" class="h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
+        <input id="auth-token-input" type="password" required placeholder="Panel Bearer Token" class="h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-base sm:text-sm dark:border-zinc-700 dark:bg-zinc-950" />
         <p id="auth-error" class="hidden text-xs text-rose-500">Invalid token. Please try again.</p>
         <button type="submit" class="h-11 w-full rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-500">Unlock</button>
       </form>
@@ -277,8 +291,20 @@
     let editingServerId = null;
 
     function getAuthHeaders(extra = {}) {
-      const token = sessionStorage.getItem('nodedeck_panel_token');
+      const token = localStorage.getItem('nodedeck_panel_token');
       return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
+    }
+
+    function updateLockButton() {
+      const btn = document.getElementById('lock-btn');
+      if (!btn) return;
+      if (localStorage.getItem('nodedeck_panel_token')) {
+        btn.classList.remove('hidden');
+        btn.classList.add('flex');
+      } else {
+        btn.classList.add('hidden');
+        btn.classList.remove('flex');
+      }
     }
 
     function formatBytes(bytes, decimals = 1) {
@@ -330,6 +356,8 @@
       try {
         const res = await fetch('/api/servers', { cache: 'no-store', headers: getAuthHeaders() });
         if (res.status === 401) {
+          localStorage.removeItem('nodedeck_panel_token');
+          updateLockButton();
           openAuthModal();
           return;
         }
@@ -660,11 +688,19 @@
         errEl.classList.remove('hidden');
         return;
       }
-      sessionStorage.setItem('nodedeck_panel_token', token);
+      localStorage.setItem('nodedeck_panel_token', token);
+      updateLockButton();
       const modal = document.getElementById('auth-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
       fetchServers(false);
+    }
+
+    function lockPanel() {
+      localStorage.removeItem('nodedeck_panel_token');
+      updateLockButton();
+      openAuthModal();
+      showToast('Panel locked');
     }
 
     function showToast(msg) {
@@ -683,6 +719,7 @@
       document.documentElement.classList.toggle('dark');
     }
 
+    updateLockButton();
     fetchServers(false);
     setInterval(() => fetchServers(false), 15000);
   </script>
