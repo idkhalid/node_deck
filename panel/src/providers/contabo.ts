@@ -1,4 +1,4 @@
-import type { PowerAction, ProviderResult, ProviderSecrets } from "./types";
+import type { ContaboAccountCreds, PowerAction, ProviderResult, ProviderSecrets } from "./types";
 
 const CONTABO_TOKEN_URL =
   "https://auth.contabo.com/auth/realms/contabo/protocol/openid-connect/token";
@@ -11,17 +11,55 @@ const ACTION_PATH_MAP: Record<PowerAction, string> = {
   stop: "shutdown",
 };
 
-async function fetchContaboToken(secrets: ProviderSecrets, fetchFn: typeof fetch): Promise<string> {
-  const { CONTABO_CLIENT_ID, CONTABO_CLIENT_SECRET, CONTABO_API_USER, CONTABO_API_PASSWORD } = secrets;
+function resolveContaboCreds(secrets: ProviderSecrets, accountKey?: string): ContaboAccountCreds {
+  if (secrets.CONTABO_ACCOUNTS) {
+    let map: Record<string, ContaboAccountCreds>;
+    try {
+      map = JSON.parse(secrets.CONTABO_ACCOUNTS) as Record<string, ContaboAccountCreds>;
+    } catch {
+      throw new Error("Invalid JSON in CONTABO_ACCOUNTS secret");
+    }
+
+    const key = accountKey || "default";
+    if (map[key]) {
+      return map[key];
+    }
+    const keys = Object.keys(map);
+    if (!accountKey && keys.length === 1) {
+      return map[keys[0]];
+    }
+    throw new Error(`Contabo account '${key}' not found in CONTABO_ACCOUNTS`);
+  }
+
+  if (accountKey && accountKey !== "default") {
+    throw new Error(
+      `Contabo account '${accountKey}' requested, but CONTABO_ACCOUNTS secret is not configured`
+    );
+  }
+
+  const { CONTABO_CLIENT_ID, CONTABO_CLIENT_SECRET, CONTABO_API_USER, CONTABO_API_PASSWORD } =
+    secrets;
   if (!CONTABO_CLIENT_ID || !CONTABO_CLIENT_SECRET || !CONTABO_API_USER || !CONTABO_API_PASSWORD) {
     throw new Error("Missing Contabo OAuth2 secrets");
   }
 
-  const form = new URLSearchParams({
+  return {
     client_id: CONTABO_CLIENT_ID,
     client_secret: CONTABO_CLIENT_SECRET,
-    username: CONTABO_API_USER,
-    password: CONTABO_API_PASSWORD,
+    api_user: CONTABO_API_USER,
+    api_password: CONTABO_API_PASSWORD,
+  };
+}
+
+async function fetchContaboToken(
+  creds: ContaboAccountCreds,
+  fetchFn: typeof fetch
+): Promise<string> {
+  const form = new URLSearchParams({
+    client_id: creds.client_id,
+    client_secret: creds.client_secret,
+    username: creds.api_user,
+    password: creds.api_password,
     grant_type: "password",
   });
 
@@ -51,13 +89,15 @@ export async function executeContaboAction(
   instanceId: string,
   action: PowerAction,
   secrets: ProviderSecrets,
+  accountKey?: string,
   fetchFn: typeof fetch = fetch
 ): Promise<ProviderResult> {
   if (!instanceId) {
     return { ok: false, status: 400, message: "Missing Contabo provider_instance_id" };
   }
 
-  const token = await fetchContaboToken(secrets, fetchFn);
+  const creds = resolveContaboCreds(secrets, accountKey);
+  const token = await fetchContaboToken(creds, fetchFn);
   const actionPath = ACTION_PATH_MAP[action];
   const url = `${CONTABO_API_BASE}/${encodeURIComponent(instanceId)}/actions/${actionPath}`;
 

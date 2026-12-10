@@ -5,15 +5,17 @@ AGENT_SECRET=change-me-to-a-strong-random-token
 # Optional: protect dashboard & power endpoints (leave empty to disable in local dev)
 PANEL_SECRET=
 
-# Contabo Compute API (OAuth2 Client Credentials)
+# Multi-account JSON maps (recommended if you have 2+ Contabo or Biznet GIO accounts)
+# Set provider in server settings to e.g. "contabo:akun1" or "biznetgio:akun2"
+CONTABO_ACCOUNTS={"akun1":{"client_id":"","client_secret":"","api_user":"","api_password":""},"akun2":{"client_id":"","client_secret":"","api_user":"","api_password":""}}
+BIZNET_ACCOUNTS={"akun1":{"api_key":"","service_type":"neolite"},"akun2":{"api_key":"","service_type":"neolite"}}
+
+# Single-account Biznet GIO Portal API fallback (only needs API Key from portal.biznetgio.com)
+BIZNET_API_KEY=
+BIZNET_SERVICE_TYPE=neolite
+
+# Single-account Contabo fallback (used when provider is simply "contabo")
 CONTABO_CLIENT_ID=
 CONTABO_CLIENT_SECRET=
 CONTABO_API_USER=
 CONTABO_API_PASSWORD=
-
-# Biznet GIO NEO Cloud (OpenStack Keystone & Nova)
-BIZNET_AUTH_URL=https://keystone.neo.id/v3/auth/tokens
-BIZNET_NOVA_URL=
-BIZNET_USERNAME=
-BIZNET_PASSWORD=
-BIZNET_PROJECT_ID=

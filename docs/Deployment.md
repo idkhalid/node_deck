@@ -24,18 +24,24 @@ Generate strong random tokens for `AGENT_SECRET` and `PANEL_SECRET`, then config
 npx wrangler secret put AGENT_SECRET
 npx wrangler secret put PANEL_SECRET
 
-# Contabo Compute API
+# Single-account Contabo Compute API (if you only have 1 account)
 npx wrangler secret put CONTABO_CLIENT_ID
 npx wrangler secret put CONTABO_CLIENT_SECRET
 npx wrangler secret put CONTABO_API_USER
 npx wrangler secret put CONTABO_API_PASSWORD
 
-# Biznet GIO NEO Cloud (OpenStack)
-npx wrangler secret put BIZNET_AUTH_URL
-npx wrangler secret put BIZNET_NOVA_URL
-npx wrangler secret put BIZNET_USERNAME
-npx wrangler secret put BIZNET_PASSWORD
-npx wrangler secret put BIZNET_PROJECT_ID
+# OR Multi-account Contabo (recommended if you have 2+ accounts)
+# Paste a JSON object: {"akun1":{"client_id":"...","client_secret":"...","api_user":"...","api_password":"..."},"akun2":{...}}
+npx wrangler secret put CONTABO_ACCOUNTS
+
+# Single-account Biznet GIO Portal API (Recommended — only needs API Key from portal.biznetgio.com)
+npx wrangler secret put BIZNET_API_KEY
+# Optional: "neolite" (default), "neolite-pro", or "baremetal"
+# npx wrangler secret put BIZNET_SERVICE_TYPE
+
+# OR Multi-account Biznet GIO Portal API
+# Paste a JSON object: {"akun1":{"api_key":"...","service_type":"neolite"},"akun2":{"api_key":"...","service_type":"neolite-pro"}}
+npx wrangler secret put BIZNET_ACCOUNTS
 ```
 
 ### C. Deploy to Cloudflare

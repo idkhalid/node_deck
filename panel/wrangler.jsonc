@@ -1,17 +1,22 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "nodedeck-panel",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-12-01",
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS"
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "nodedeck-db",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID"
-    }
-  ]
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "nodedeck-panel",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-01",
+	"assets": {
+		"directory": "./public",
+		"binding": "ASSETS"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "nodedeck-db",
+			"database_id": "e8db0e7d-1c20-45a3-90bb-7e45f54afdfe"
+		},
+		{
+			"binding": "nodedeck_db",
+			"database_name": "nodedeck_db",
+			"database_id": "e8db0e7d-1c20-45a3-90bb-7e45f54afdfe"
+		}
+	]
 }

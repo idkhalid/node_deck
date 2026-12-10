@@ -138,12 +138,17 @@
           <input id="cfg-name" type="text" required class="h-10 w-full rounded-xl border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
         </div>
         <div>
-          <label class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300">Provider</label>
-          <select id="cfg-provider" class="h-10 w-full rounded-xl border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950">
-            <option value="biznetgio">Biznet GIO</option>
-            <option value="contabo">Contabo</option>
-            <option value="unknown">Other / Unconfigured</option>
-          </select>
+          <label class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300">Provider (or <code class="text-[11px]">provider:account</code>)</label>
+          <input id="cfg-provider" type="text" list="provider-presets" placeholder="e.g. contabo:akun1 or biznetgio:akun1" class="h-10 w-full rounded-xl border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
+          <datalist id="provider-presets">
+            <option value="biznetgio"></option>
+            <option value="biznetgio:akun1"></option>
+            <option value="biznetgio:akun2"></option>
+            <option value="contabo"></option>
+            <option value="contabo:akun1"></option>
+            <option value="contabo:akun2"></option>
+            <option value="unknown"></option>
+          </datalist>
         </div>
         <div>
           <label class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300">Provider Instance ID</label>
@@ -298,14 +303,17 @@
     }
 
     function getProviderBadge(provider) {
-      const p = (provider || '').toLowerCase();
+      const raw = (provider || '').trim();
+      const [baseRaw, account] = raw.split(':');
+      const p = (baseRaw || '').toLowerCase();
+      const suffix = account ? ` (${account})` : '';
       if (p.includes('biznet')) {
-        return { label: 'Biznet GIO', cls: 'border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400' };
+        return { label: `Biznet GIO${suffix}`, cls: 'border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400' };
       }
       if (p.includes('contabo')) {
-        return { label: 'Contabo', cls: 'border-indigo-500/25 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' };
+        return { label: `Contabo${suffix}`, cls: 'border-indigo-500/25 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' };
       }
-      return { label: provider || 'Custom', cls: 'border-zinc-500/25 bg-zinc-500/10 text-zinc-600 dark:text-zinc-400' };
+      return { label: raw || 'Custom', cls: 'border-zinc-500/25 bg-zinc-500/10 text-zinc-600 dark:text-zinc-400' };
     }
 
     async function fetchServers(manual = false) {
