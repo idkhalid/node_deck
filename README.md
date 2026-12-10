@@ -45,7 +45,7 @@ NodeDeck/
 ## Roadmap Status
 
 - [x] **Phase 0:** Architecture documentation (`docs/AGENTS.md`, `docs/Implementation.md`) & UI prototype (`panel/index.html`)
-- [ ] **Phase 1:** Go Agent (`vps-agent`) + Ubuntu `systemd` installer script
+- [x] **Phase 1:** Go Agent (`vps-agent`) + Ubuntu `systemd` installer script
 - [ ] **Phase 2:** Cloudflare Workers backend + Cloudflare D1 schema + live UI integration
 - [ ] **Phase 3:** Power Control integration (**Contabo API** & **Biznet GIO OpenStack API**)
 - [ ] **Phase 4:** Security hardening, panel authentication & full deployment

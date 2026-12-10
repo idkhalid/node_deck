@@ -170,10 +170,10 @@ NEO Cloud runs on **OpenStack**, supporting:
 ## 6. Implementation Roadmap
 
 ### Phase 1 — Go Agent (`vps-agent`)
-- [ ] Initialize Go module in `agent/` and implement `/proc` readers (RAM, Disk, Bandwidth, Uptime).
-- [ ] Implement Docker auto-detect client over `/var/run/docker.sock`.
-- [ ] Implement HTTPS heartbeat sender (15s interval + `Bearer` token).
-- [ ] Create `install-agent.sh` to install the binary and register the `systemd` service on Ubuntu.
+- [x] Initialize Go module in `agent/` and implement `/proc` readers (RAM, Disk, Bandwidth, Uptime).
+- [x] Implement Docker auto-detect client over `/var/run/docker.sock`.
+- [x] Implement HTTPS heartbeat sender (15s interval + `Bearer` token).
+- [x] Create `install-agent.sh` to install the binary and register the `systemd` service on Ubuntu.
 
 ### Phase 2 — Cloudflare Workers & D1 Backend
 - [ ] Initialize Wrangler project in `panel/` with Workers Static Assets + D1 binding.
