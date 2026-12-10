@@ -176,10 +176,10 @@ NEO Cloud runs on **OpenStack**, supporting:
 - [x] Create `install-agent.sh` to install the binary and register the `systemd` service on Ubuntu.
 
 ### Phase 2 — Cloudflare Workers & D1 Backend
-- [ ] Initialize Wrangler project in `panel/` with Workers Static Assets + D1 binding.
-- [ ] Create D1 migration for `servers` and `action_logs` tables.
-- [ ] Implement `/api/heartbeat` and `/api/servers` endpoints.
-- [ ] Connect `panel/index.html` to live `/api/servers` polling.
+- [x] Initialize Wrangler project in `panel/` with Workers Static Assets + D1 binding.
+- [x] Create D1 migration for `servers` and `action_logs` tables.
+- [x] Implement `/api/heartbeat` and `/api/servers` endpoints.
+- [x] Connect `panel/index.html` to live `/api/servers` polling.
 
 ### Phase 3 — Provider Power Control
 - [ ] Implement `ContaboProvider` (OAuth2 token fetch + Start/Shutdown/Restart).

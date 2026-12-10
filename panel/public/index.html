@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -48,11 +48,11 @@
         <!-- Global Online Summary -->
         <div id="global-status-pill" class="flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
           <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse-dot"></span>
-          <span id="online-count-text" class="tabular-nums">3/4 Online</span>
+          <span id="online-count-text" class="tabular-nums">0/0 Online</span>
         </div>
 
         <!-- Refresh Button -->
-        <button onclick="simulateRefresh()" title="Refresh Metrics" class="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-100 active:scale-95 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800">
+        <button onclick="fetchServers(true)" title="Refresh Metrics" class="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-100 active:scale-95 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800">
           <svg id="refresh-icon" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
@@ -78,8 +78,8 @@
     </div>
 
     <footer class="mt-6 flex flex-col items-center justify-between gap-2 border-t border-zinc-200/70 pt-4 text-xs text-zinc-500 dark:border-zinc-800/70 dark:text-zinc-500 sm:flex-row">
-      <span>Agent Polling: 3s &bull; Mode: Prototype UI (Mock Data)</span>
-      <span id="last-sync-text" class="tabular-nums">Last sync: just now</span>
+      <span id="mode-status-text">Polling: 15s &bull; Connecting to Worker API...</span>
+      <span id="last-sync-text" class="tabular-nums">Last sync: --</span>
     </footer>
   </main>
 
@@ -114,14 +114,14 @@
   <!-- Power Action Confirmation Modal -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4 backdrop-blur-xs" onclick="closeConfirmModal(event)">
     <div class="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900" onclick="event.stopPropagation()">
-      <h3 id="confirm-title" class="text-base font-semibold">Konfirmasi Aksi</h3>
+      <h3 id="confirm-title" class="text-base font-semibold">Confirm Action</h3>
       <p id="confirm-desc" class="mt-2 text-sm text-zinc-600 dark:text-zinc-400"></p>
       <div class="mt-5 grid grid-cols-2 gap-3">
         <button onclick="closeConfirmModal()" class="h-11 rounded-xl border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
-          Batal
+          Cancel
         </button>
         <button id="confirm-execute-btn" class="h-11 rounded-xl px-4 text-sm font-semibold text-white transition active:scale-[0.98]">
-          Ya, Lanjutkan
+          Confirm
         </button>
       </div>
     </div>
@@ -134,75 +134,109 @@
   </div>
 
   <script>
-    const servers = [
+    const DEMO_SERVERS = [
       {
         id: 'biznet-prod-01',
         name: 'biznet-prod-01',
         provider: 'Biznet GIO',
-        ip: '103.150.xxx.12',
+        ip_masked: '103.150.xxx.12',
         online: true,
-        uptime: '14d 6h 22m',
-        ram: { used: 3.4, total: 8.0 },
-        disk: { used: 42, total: 100 },
-        net: { rxRate: '1.24 MB/s', txRate: '480 KB/s', rxTotal: '142 GB', txTotal: '89 GB' },
-        docker: {
-          available: true,
-          running: 4,
-          total: 5,
-          containers: [
-            { name: 'nginx-proxy', image: 'nginx:alpine', state: 'running', status: 'Up 14 days', cpu: '0.4%', mem: '32 MB', ports: '80, 443' },
-            { name: 'api-backend', image: 'node:20-alpine', state: 'running', status: 'Up 5 days', cpu: '4.2%', mem: '410 MB', ports: '3000' },
-            { name: 'postgres-main', image: 'postgres:16', state: 'running', status: 'Up 14 days', cpu: '1.8%', mem: '680 MB', ports: '5432' },
-            { name: 'redis-cache', image: 'redis:7-alpine', state: 'running', status: 'Up 14 days', cpu: '0.3%', mem: '48 MB', ports: '6379' },
-            { name: 'certbot-renew', image: 'certbot/certbot', state: 'exited', status: 'Exited (0) 2d ago', cpu: '0.0%', mem: '0 MB', ports: '-' },
-          ]
+        metrics: {
+          uptime_seconds: 1232520,
+          ram: { total_bytes: 8589934592, used_bytes: 3650722201, percent: 42.5 },
+          disk: { mount: '/', total_bytes: 107374182400, used_bytes: 45097156608, percent: 42.0 },
+          network: { interface: 'eth0', rx_bytes_per_sec: 1300234, tx_bytes_per_sec: 491520 },
+          docker: {
+            available: true,
+            running: 4,
+            total: 5,
+            containers: [
+              { name: 'nginx-proxy', image: 'nginx:alpine', state: 'running', status: 'Up 14 days', cpu_percent: 0.4, mem_used_bytes: 33554432, ports: ['80:80', '443:443'] },
+              { name: 'api-backend', image: 'node:20-alpine', state: 'running', status: 'Up 5 days', cpu_percent: 4.2, mem_used_bytes: 429916160, ports: ['3000:3000'] },
+              { name: 'postgres-main', image: 'postgres:16', state: 'running', status: 'Up 14 days', cpu_percent: 1.8, mem_used_bytes: 713031680, ports: ['5432'] },
+              { name: 'redis-cache', image: 'redis:7-alpine', state: 'running', status: 'Up 14 days', cpu_percent: 0.3, mem_used_bytes: 50331648, ports: ['6379'] },
+              { name: 'certbot-renew', image: 'certbot/certbot', state: 'exited', status: 'Exited (0) 2d ago', cpu_percent: 0, mem_used_bytes: 0, ports: [] },
+            ]
+          }
         }
       },
       {
         id: 'biznet-app-02',
         name: 'biznet-app-02',
         provider: 'Biznet GIO',
-        ip: '103.150.xxx.45',
+        ip_masked: '103.150.xxx.45',
         online: true,
-        uptime: '7d 18h 05m',
-        ram: { used: 2.9, total: 4.0 },
-        disk: { used: 68, total: 80 },
-        net: { rxRate: '620 KB/s', txRate: '310 KB/s', rxTotal: '64 GB', txTotal: '51 GB' },
-        docker: {
-          available: true,
-          running: 2,
-          total: 2,
-          containers: [
-            { name: 'portainer-agent', image: 'portainer/agent:latest', state: 'running', status: 'Up 7 days', cpu: '0.2%', mem: '24 MB', ports: '9001' },
-            { name: 'laravel-worker', image: 'php:8.3-fpm', state: 'running', status: 'Up 2 days', cpu: '2.1%', mem: '290 MB', ports: '9000' },
-          ]
+        metrics: {
+          uptime_seconds: 669900,
+          ram: { total_bytes: 4294967296, used_bytes: 3113851289, percent: 72.5 },
+          disk: { mount: '/', total_bytes: 85899345920, used_bytes: 73014444032, percent: 85.0 },
+          network: { interface: 'ens3', rx_bytes_per_sec: 634880, tx_bytes_per_sec: 317440 },
+          docker: {
+            available: true,
+            running: 2,
+            total: 2,
+            containers: [
+              { name: 'portainer-agent', image: 'portainer/agent:latest', state: 'running', status: 'Up 7 days', cpu_percent: 0.2, mem_used_bytes: 25165824, ports: ['9001:9001'] },
+              { name: 'laravel-worker', image: 'php:8.3-fpm', state: 'running', status: 'Up 2 days', cpu_percent: 2.1, mem_used_bytes: 304087040, ports: ['9000'] },
+            ]
+          }
         }
       },
       {
         id: 'contabo-db-01',
         name: 'contabo-db-01',
         provider: 'Contabo',
-        ip: '167.86.xxx.104',
+        ip_masked: '167.86.xxx.104',
         online: true,
-        uptime: '32d 11h 40m',
-        ram: { used: 11.2, total: 16.0 },
-        disk: { used: 185, total: 400 },
-        net: { rxRate: '2.85 MB/s', txRate: '1.10 MB/s', rxTotal: '612 GB', txTotal: '405 GB' },
-        docker: { available: false }
+        metrics: {
+          uptime_seconds: 2806800,
+          ram: { total_bytes: 17179869184, used_bytes: 12025908428, percent: 70.0 },
+          disk: { mount: '/', total_bytes: 429496729600, used_bytes: 198642237440, percent: 46.2 },
+          network: { interface: 'eth0', rx_bytes_per_sec: 2988441, tx_bytes_per_sec: 1153433 },
+          docker: { available: false }
+        }
       },
       {
         id: 'contabo-dev-02',
         name: 'contabo-dev-02',
         provider: 'Contabo',
-        ip: '167.86.xxx.219',
+        ip_masked: '167.86.xxx.219',
         online: false,
-        uptime: 'Offline',
-        ram: { used: 0, total: 8.0 },
-        disk: { used: 34, total: 200 },
-        net: { rxRate: '0 KB/s', txRate: '0 KB/s', rxTotal: '18 GB', txTotal: '12 GB' },
-        docker: { available: false }
+        metrics: {
+          uptime_seconds: 0,
+          ram: { total_bytes: 8589934592, used_bytes: 0, percent: 0 },
+          disk: { mount: '/', total_bytes: 214748364800, used_bytes: 36507222016, percent: 17.0 },
+          network: { interface: 'eth0', rx_bytes_per_sec: 0, tx_bytes_per_sec: 0 },
+          docker: { available: false }
+        }
       }
     ];
+
+    let currentServers = [];
+    let isDemoMode = false;
+    let pendingAction = null;
+
+    function formatBytes(bytes, decimals = 1) {
+      if (!bytes || bytes <= 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return `${parseFloat((bytes / Math.pow(k, i)).toFixed(decimals))} ${sizes[i]}`;
+    }
+
+    function formatRate(bytesPerSec) {
+      return `${formatBytes(bytesPerSec, 1)}/s`;
+    }
+
+    function formatUptime(secs) {
+      if (!secs || secs <= 0) return '0m';
+      const d = Math.floor(secs / 86400);
+      const h = Math.floor((secs % 86400) / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      if (d > 0) return `${d}d ${h}h ${m}m`;
+      if (h > 0) return `${h}h ${m}m`;
+      return `${m}m`;
+    }
 
     function getBarColor(pct) {
       if (pct >= 85) return 'bg-rose-500';
@@ -211,35 +245,89 @@
     }
 
     function getProviderBadge(provider) {
-      if (provider === 'Biznet GIO') {
-        return 'border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400';
+      const p = (provider || '').toLowerCase();
+      if (p.includes('biznet')) {
+        return { label: 'Biznet GIO', cls: 'border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400' };
       }
-      return 'border-indigo-500/25 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400';
+      if (p.includes('contabo')) {
+        return { label: 'Contabo', cls: 'border-indigo-500/25 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' };
+      }
+      return { label: provider || 'Custom', cls: 'border-zinc-500/25 bg-zinc-500/10 text-zinc-600 dark:text-zinc-400' };
+    }
+
+    async function fetchServers(manual = false) {
+      const icon = document.getElementById('refresh-icon');
+      if (manual) icon.classList.add('animate-spin');
+
+      try {
+        const res = await fetch('/api/servers', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        isDemoMode = false;
+        currentServers = data.servers || [];
+        document.getElementById('mode-status-text').textContent = 'Polling: 15s • Connected to Cloudflare D1';
+        if (manual) showToast('Metrics updated');
+      } catch {
+        isDemoMode = true;
+        currentServers = DEMO_SERVERS;
+        document.getElementById('mode-status-text').textContent = 'Demo Mode (API unreachable) • Showing 4 mock VPS';
+      } finally {
+        if (manual) setTimeout(() => icon.classList.remove('animate-spin'), 300);
+        document.getElementById('last-sync-text').textContent = `Last sync: ${new Date().toLocaleTimeString()}`;
+        renderServers();
+      }
+    }
+
+    function loadDemoPreview() {
+      isDemoMode = true;
+      currentServers = DEMO_SERVERS;
+      document.getElementById('mode-status-text').textContent = 'Demo Preview • Showing 4 mock VPS';
+      renderServers();
     }
 
     function renderServers() {
       const grid = document.getElementById('vps-grid');
-      const onlineCount = servers.filter(s => s.online).length;
-      document.getElementById('online-count-text').textContent = `${onlineCount}/${servers.length} Online`;
+      const onlineCount = currentServers.filter(s => s.online).length;
+      document.getElementById('online-count-text').textContent = `${onlineCount}/${currentServers.length} Online`;
 
-      grid.innerHTML = servers.map(s => {
-        const ramPct = s.online ? Math.round((s.ram.used / s.ram.total) * 100) : 0;
-        const diskPct = Math.round((s.disk.used / s.disk.total) * 100);
+      if (currentServers.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center dark:border-zinc-800 dark:bg-zinc-900/50">
+            <h2 class="text-base font-semibold">No VPS agents connected yet</h2>
+            <p class="mx-auto mt-2 max-w-md text-xs text-zinc-500 dark:text-zinc-400">
+              Install <code class="rounded bg-zinc-200 px-1.5 py-0.5 dark:bg-zinc-800">vps-agent</code> on your Ubuntu servers and point it to <code class="rounded bg-zinc-200 px-1.5 py-0.5 dark:bg-zinc-800">/api/heartbeat</code>.
+            </p>
+            <button onclick="loadDemoPreview()" class="mt-4 inline-flex h-10 items-center rounded-xl border border-zinc-300 bg-zinc-100 px-4 text-xs font-semibold hover:bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700">
+              Load 4-VPS Demo Preview
+            </button>
+          </div>
+        `;
+        return;
+      }
 
-        const dockerSection = s.docker && s.docker.available
+      grid.innerHTML = currentServers.map(s => {
+        const m = s.metrics || {};
+        const ram = m.ram || { total_bytes: 0, used_bytes: 0, percent: 0 };
+        const disk = m.disk || { mount: '/', total_bytes: 0, used_bytes: 0, percent: 0 };
+        const net = m.network || { rx_bytes_per_sec: 0, tx_bytes_per_sec: 0 };
+        const ramPct = s.online ? Math.round(ram.percent || 0) : 0;
+        const diskPct = Math.round(disk.percent || 0);
+        const prov = getProviderBadge(s.provider);
+
+        const dockerSection = m.docker && m.docker.available
           ? `
             <button onclick="openDockerModal('${s.id}')" class="mt-3 flex w-full items-center justify-between rounded-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-left text-xs transition hover:border-sky-500/40 hover:bg-sky-500/5 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-sky-500/40">
               <div class="flex items-center gap-2">
                 <span class="h-2 w-2 rounded-full bg-sky-500"></span>
                 <span class="font-medium text-zinc-700 dark:text-zinc-200">Docker</span>
-                <span class="tabular-nums text-zinc-500 dark:text-zinc-400">${s.docker.running}/${s.docker.total} Running</span>
+                <span class="tabular-nums text-zinc-500 dark:text-zinc-400">${m.docker.running}/${m.docker.total} Running</span>
               </div>
-              <span class="font-medium text-sky-600 dark:text-sky-400">Lihat Detail &rarr;</span>
+              <span class="font-medium text-sky-600 dark:text-sky-400">Details &rarr;</span>
             </button>
           `
           : `
             <div class="mt-3 flex items-center justify-between rounded-xl border border-dashed border-zinc-200/70 px-3 py-2 text-xs text-zinc-400 dark:border-zinc-800/70 dark:text-zinc-600">
-              <span>Docker tidak terpasang</span>
+              <span>Docker not installed</span>
               <span>OS Native</span>
             </div>
           `;
@@ -247,7 +335,6 @@
         return `
           <article class="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs transition hover:border-zinc-300 dark:border-zinc-800/90 dark:bg-zinc-900/75 dark:hover:border-zinc-700 sm:p-5">
             <div>
-              <!-- Card Header -->
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="flex items-center gap-2">
@@ -255,24 +342,22 @@
                     <h2 class="truncate text-base font-semibold tracking-tight">${s.name}</h2>
                   </div>
                   <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                    <span class="font-mono">${s.ip}</span>
+                    <span class="font-mono">${s.ip_masked || '-'}</span>
                     <span>&bull;</span>
-                    <span class="tabular-nums">${s.online ? 'Up ' + s.uptime : 'Power Off'}</span>
+                    <span class="tabular-nums">${s.online ? 'Up ' + formatUptime(m.uptime_seconds) : 'Power Off'}</span>
                   </div>
                 </div>
-                <span class="shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium ${getProviderBadge(s.provider)}">
-                  ${s.provider}
+                <span class="shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium ${prov.cls}">
+                  ${prov.label}
                 </span>
               </div>
 
-              <!-- Metrics (Beszel-style) -->
               <div class="mt-4 space-y-3">
-                <!-- RAM -->
                 <div>
                   <div class="mb-1 flex items-center justify-between text-xs">
                     <span class="font-medium text-zinc-600 dark:text-zinc-300">RAM</span>
                     <span class="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                      ${s.online ? `${s.ram.used.toFixed(1)} / ${s.ram.total.toFixed(1)} GB (${ramPct}%)` : `0 / ${s.ram.total.toFixed(1)} GB (Offline)`}
+                      ${s.online ? `${formatBytes(ram.used_bytes)} / ${formatBytes(ram.total_bytes)} (${ramPct}%)` : `0 B / ${formatBytes(ram.total_bytes)} (Offline)`}
                     </span>
                   </div>
                   <div class="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
@@ -280,12 +365,11 @@
                   </div>
                 </div>
 
-                <!-- Disk -->
                 <div>
                   <div class="mb-1 flex items-center justify-between text-xs">
-                    <span class="font-medium text-zinc-600 dark:text-zinc-300">Disk (/)</span>
+                    <span class="font-medium text-zinc-600 dark:text-zinc-300">Disk (${disk.mount || '/'})</span>
                     <span class="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                      ${s.disk.used} / ${s.disk.total} GB (${diskPct}%)
+                      ${formatBytes(disk.used_bytes, 0)} / ${formatBytes(disk.total_bytes, 0)} (${diskPct}%)
                     </span>
                   </div>
                   <div class="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
@@ -293,57 +377,25 @@
                   </div>
                 </div>
 
-                <!-- Bandwidth -->
                 <div class="grid grid-cols-2 gap-2 pt-0.5">
                   <div class="rounded-xl border border-zinc-200/70 bg-zinc-50 px-3 py-2 dark:border-zinc-800/80 dark:bg-zinc-950/50">
                     <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Bandwidth &darr; RX</div>
-                    <div class="mt-0.5 font-mono text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">${s.net.rxRate}</div>
+                    <div class="mt-0.5 font-mono text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">${formatRate(net.rx_bytes_per_sec)}</div>
                   </div>
                   <div class="rounded-xl border border-zinc-200/70 bg-zinc-50 px-3 py-2 dark:border-zinc-800/80 dark:bg-zinc-950/50">
                     <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Bandwidth &uarr; TX</div>
-                    <div class="mt-0.5 font-mono text-xs font-semibold tabular-nums text-sky-600 dark:text-sky-400">${s.net.txRate}</div>
+                    <div class="mt-0.5 font-mono text-xs font-semibold tabular-nums text-sky-600 dark:text-sky-400">${formatRate(net.tx_bytes_per_sec)}</div>
                   </div>
                 </div>
               </div>
 
-              <!-- Docker Auto-detect Section -->
               ${dockerSection}
             </div>
 
-            <!-- Action Buttons (Min 44px height for mobile thumb comfort) -->
             <div class="mt-4 grid grid-cols-3 gap-2 border-t border-zinc-200/70 pt-3.5 dark:border-zinc-800/80">
-              <button
-                onclick="askPowerAction('${s.id}', 'start')"
-                ${s.online ? 'disabled' : ''}
-                class="flex h-11 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition ${
-                  s.online
-                    ? 'cursor-not-allowed border-zinc-200/60 bg-zinc-100 text-zinc-400 dark:border-zinc-800/60 dark:bg-zinc-800/40 dark:text-zinc-600'
-                    : 'border-emerald-500/30 bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/25 active:scale-[0.98] dark:text-emerald-400'
-                }">
-                Start
-              </button>
-
-              <button
-                onclick="askPowerAction('${s.id}', 'restart')"
-                ${!s.online ? 'disabled' : ''}
-                class="flex h-11 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition ${
-                  !s.online
-                    ? 'cursor-not-allowed border-zinc-200/60 bg-zinc-100 text-zinc-400 dark:border-zinc-800/60 dark:bg-zinc-800/40 dark:text-zinc-600'
-                    : 'border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 active:scale-[0.98] dark:text-amber-400'
-                }">
-                Restart
-              </button>
-
-              <button
-                onclick="askPowerAction('${s.id}', 'stop')"
-                ${!s.online ? 'disabled' : ''}
-                class="flex h-11 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition ${
-                  !s.online
-                    ? 'cursor-not-allowed border-zinc-200/60 bg-zinc-100 text-zinc-400 dark:border-zinc-800/60 dark:bg-zinc-800/40 dark:text-zinc-600'
-                    : 'border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 active:scale-[0.98] dark:text-rose-400'
-                }">
-                Stop
-              </button>
+              <button onclick="askPowerAction('${s.id}', 'start')" ${s.online ? 'disabled' : ''} class="flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition ${s.online ? 'cursor-not-allowed border-zinc-200/60 bg-zinc-100 text-zinc-400 dark:border-zinc-800/60 dark:bg-zinc-800/40 dark:text-zinc-600' : 'border-emerald-500/30 bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/25 active:scale-[0.98] dark:text-emerald-400'}">Start</button>
+              <button onclick="askPowerAction('${s.id}', 'restart')" ${!s.online ? 'disabled' : ''} class="flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition ${!s.online ? 'cursor-not-allowed border-zinc-200/60 bg-zinc-100 text-zinc-400 dark:border-zinc-800/60 dark:bg-zinc-800/40 dark:text-zinc-600' : 'border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 active:scale-[0.98] dark:text-amber-400'}">Restart</button>
+              <button onclick="askPowerAction('${s.id}', 'stop')" ${!s.online ? 'disabled' : ''} class="flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition ${!s.online ? 'cursor-not-allowed border-zinc-200/60 bg-zinc-100 text-zinc-400 dark:border-zinc-800/60 dark:bg-zinc-800/40 dark:text-zinc-600' : 'border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 active:scale-[0.98] dark:text-rose-400'}">Stop</button>
             </div>
           </article>
         `;
@@ -351,15 +403,17 @@
     }
 
     function openDockerModal(serverId) {
-      const server = servers.find(s => s.id === serverId);
-      if (!server || !server.docker || !server.docker.available) return;
+      const server = currentServers.find(s => s.id === serverId);
+      const docker = server?.metrics?.docker;
+      if (!server || !docker || !docker.available) return;
 
       document.getElementById('docker-modal-title').textContent = `Docker — ${server.name}`;
-      document.getElementById('docker-modal-subtitle').textContent = `${server.docker.running} dari ${server.docker.total} container berjalan`;
+      document.getElementById('docker-modal-subtitle').textContent = `${docker.running} of ${docker.total} containers running`;
 
       const list = document.getElementById('docker-container-list');
-      list.innerHTML = server.docker.containers.map(c => {
+      list.innerHTML = (docker.containers || []).map(c => {
         const isRunning = c.state === 'running';
+        const portsText = c.ports && c.ports.length ? c.ports.join(', ') : '-';
         return `
           <div class="rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -370,16 +424,12 @@
                 </div>
                 <div class="mt-0.5 truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">${c.image}</div>
               </div>
-              <span class="rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                isRunning
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
-              }">${c.status}</span>
+              <span class="rounded-md px-2 py-0.5 text-[11px] font-medium ${isRunning ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'}">${c.status}</span>
             </div>
             <div class="mt-2.5 grid grid-cols-3 gap-2 border-t border-zinc-200/70 pt-2 text-[11px] dark:border-zinc-800/80">
-              <div><span class="text-zinc-500">CPU:</span> <span class="font-mono font-medium tabular-nums">${c.cpu}</span></div>
-              <div><span class="text-zinc-500">RAM:</span> <span class="font-mono font-medium tabular-nums">${c.mem}</span></div>
-              <div class="truncate"><span class="text-zinc-500">Port:</span> <span class="font-mono font-medium tabular-nums">${c.ports}</span></div>
+              <div><span class="text-zinc-500">CPU:</span> <span class="font-mono font-medium tabular-nums">${(c.cpu_percent || 0).toFixed(1)}%</span></div>
+              <div><span class="text-zinc-500">RAM:</span> <span class="font-mono font-medium tabular-nums">${formatBytes(c.mem_used_bytes || 0, 0)}</span></div>
+              <div class="truncate"><span class="text-zinc-500">Ports:</span> <span class="font-mono font-medium tabular-nums">${portsText}</span></div>
             </div>
           </div>
         `;
@@ -397,10 +447,8 @@
       modal.classList.remove('flex');
     }
 
-    let pendingAction = null;
-
     function askPowerAction(serverId, action) {
-      const server = servers.find(s => s.id === serverId);
+      const server = currentServers.find(s => s.id === serverId);
       if (!server) return;
       pendingAction = { serverId, action };
 
@@ -413,7 +461,7 @@
 
       document.getElementById('confirm-title').textContent = `${labels[action]} ${server.name}?`;
       document.getElementById('confirm-desc').textContent =
-        `Perintah ${labels[action].toUpperCase()} akan dikirim melalui API ${server.provider}. Pastikan tidak ada proses penting yang terganggu.`;
+        `This will send a ${labels[action].toUpperCase()} command via the ${server.provider || 'provider'} API.`;
 
       const btn = document.getElementById('confirm-execute-btn');
       btn.className = `h-11 rounded-xl px-4 text-sm font-semibold text-white transition active:scale-[0.98] ${btnColors[action]}`;
@@ -432,32 +480,31 @@
       pendingAction = null;
     }
 
-    function executePowerAction() {
+    async function executePowerAction() {
       if (!pendingAction) return;
       const { serverId, action } = pendingAction;
-      const server = servers.find(s => s.id === serverId);
+      const server = currentServers.find(s => s.id === serverId);
       closeConfirmModal();
 
-      if (action === 'start') {
-        server.online = true;
-        server.uptime = '0d 0h 01m';
-        server.ram.used = 1.2;
-        server.net.rxRate = '120 KB/s';
-        server.net.txRate = '45 KB/s';
-        showToast(`${server.name} dinyalakan via ${server.provider} API`);
-      } else if (action === 'stop') {
-        server.online = false;
-        server.uptime = 'Offline';
-        server.ram.used = 0;
-        server.net.rxRate = '0 KB/s';
-        server.net.txRate = '0 KB/s';
-        showToast(`${server.name} dimatikan via ${server.provider} API`);
-      } else if (action === 'restart') {
-        server.uptime = '0d 0h 01m';
-        showToast(`Perintah Restart dikirim ke ${server.name}`);
+      if (isDemoMode) {
+        if (action === 'start') server.online = true;
+        if (action === 'stop') server.online = false;
+        showToast(`[Demo] ${action.toUpperCase()} sent to ${server.name}`);
+        renderServers();
+        return;
       }
 
-      renderServers();
+      try {
+        const res = await fetch(`/api/servers/${encodeURIComponent(serverId)}/power`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action }),
+        });
+        const data = await res.json();
+        showToast(data.message || `Action ${action} dispatched`);
+      } catch {
+        showToast('Failed to send power command');
+      }
     }
 
     function showToast(msg) {
@@ -472,21 +519,12 @@
       }, 3000);
     }
 
-    function simulateRefresh() {
-      const icon = document.getElementById('refresh-icon');
-      icon.classList.add('animate-spin');
-      setTimeout(() => {
-        icon.classList.remove('animate-spin');
-        document.getElementById('last-sync-text').textContent = `Last sync: ${new Date().toLocaleTimeString('id-ID')}`;
-        showToast('Metrik 4 VPS diperbarui');
-      }, 450);
-    }
-
     function toggleTheme() {
       document.documentElement.classList.toggle('dark');
     }
 
-    renderServers();
+    fetchServers(false);
+    setInterval(() => fetchServers(false), 15000);
   </script>
 </body>
 </html>

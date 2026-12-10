@@ -1,0 +1,6 @@
+# Local development secrets for Wrangler (`wrangler dev`)
+# Copy this file to `.dev.vars` (which is gitignored) and set strong random values.
+
+AGENT_SECRET=change-me-to-a-strong-random-token
+# Optional: protect dashboard & power endpoints (leave empty to disable in local dev)
+PANEL_SECRET=
