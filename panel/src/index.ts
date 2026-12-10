@@ -1,3 +1,4 @@
+import { checkOfflineAlerts, checkResourceAlerts, sendTelegramMessage } from "./alerts";
 import { verifyBearerToken } from "./auth";
 import { dispatchPowerAction, type PowerAction } from "./providers";
 import type { Env, HeartbeatPayload, ServerRow } from "./types";
@@ -22,7 +23,7 @@ function checkPanelAuth(request: Request, env: Env): boolean {
   return verifyBearerToken(request, env.PANEL_SECRET);
 }
 
-async function handleHeartbeat(request: Request, env: Env): Promise<Response> {
+async function handleHeartbeat(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (!verifyBearerToken(request, env.AGENT_SECRET)) {
     return jsonResponse({ error: "Unauthorized" }, 401);
   }
@@ -52,6 +53,12 @@ async function handleHeartbeat(request: Request, env: Env): Promise<Response> {
   )
     .bind(serverId, nowIso, metricsJson)
     .run();
+
+  const row = await env.DB.prepare(`SELECT name FROM servers WHERE id = ?1`)
+    .bind(serverId)
+    .first<{ name: string }>();
+
+  ctx.waitUntil(checkResourceAlerts(env, serverId, row?.name || serverId, payload));
 
   return jsonResponse({ ok: true, server_id: serverId, received_at: nowIso });
 }
@@ -205,7 +212,7 @@ async function handleUpdateServerConfig(
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
 
@@ -221,7 +228,18 @@ export default {
     }
 
     if (pathname === "/api/heartbeat" && request.method === "POST") {
-      return handleHeartbeat(request, env);
+      return handleHeartbeat(request, env, ctx);
+    }
+
+    if (pathname === "/api/alerts/test" && request.method === "POST") {
+      if (!checkPanelAuth(request, env)) {
+        return jsonResponse({ error: "Unauthorized" }, 401);
+      }
+      const res = await sendTelegramMessage(
+        env,
+        `✅ <b>NodeDeck Test Alert</b>\nTelegram notifications are connected and working!`
+      );
+      return jsonResponse(res, res.ok ? 200 : 500);
     }
 
     if (pathname === "/api/servers" && request.method === "GET") {
@@ -239,5 +257,9 @@ export default {
     }
 
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(checkOfflineAlerts(env));
   },
 };

@@ -5,6 +5,8 @@ export interface Env extends ProviderSecrets {
   ASSETS: Fetcher;
   AGENT_SECRET?: string;
   PANEL_SECRET?: string;
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_CHAT_ID?: string;
 }
 
 export interface HeartbeatPayload {

@@ -5,6 +5,10 @@ AGENT_SECRET=change-me-to-a-strong-random-token
 # Optional: protect dashboard & power endpoints (leave empty to disable in local dev)
 PANEL_SECRET=
 
+# Optional: Telegram Bot Alerts (VPS Down, RAM/Disk >= 90%)
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+
 # Multi-account JSON maps (recommended if you have 2+ Contabo or Biznet GIO accounts)
 # Set provider in server settings to e.g. "contabo:akun1" or "biznetgio:akun2"
 CONTABO_ACCOUNTS={"akun1":{"client_id":"","client_secret":"","api_user":"","api_password":""},"akun2":{"client_id":"","client_secret":"","api_user":"","api_password":""}}

@@ -18,5 +18,8 @@
 			"database_name": "nodedeck_db",
 			"database_id": "e8db0e7d-1c20-45a3-90bb-7e45f54afdfe"
 		}
-	]
+	],
+	"triggers": {
+		"crons": ["*/2 * * * *"]
+	}
 }
