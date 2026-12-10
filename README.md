@@ -1,29 +1,72 @@
 # NodeDeck
 
-A lightweight, responsive (Desktop & Mobile), and serverless personal control panel for monitoring and managing multiple Ubuntu VPS instances across providers (**Contabo** & **Biznet GIO**) from a single dashboard.
+A lightweight, serverless personal control panel for monitoring and managing multiple Ubuntu VPS instances across providers (**Contabo** & **Biznet GIO**) from a single responsive web & PWA dashboard.
 
 ---
 
 ## Key Features
 
-- **Real-Time Monitoring (via Go Agent)**
-  - **RAM**, **Disk**, and **Bandwidth** (`RX` / `TX` rate & total traffic)
+- **Real-Time Telemetry (Single-Binary Go Agent)**
+  - **RAM**, **Disk**, and **Bandwidth** (`RX` / `TX` live rate & total traffic)
   - **Online / Offline** status & **Uptime**
-  - **Docker Auto-Detect**: Automatically detects `/var/run/docker.sock` on VPS hosts running Docker and reports container counts (`Running/Total`), status, CPU %, RAM usage, and port mappings
-- **Power Control (via Provider APIs)**
-  - **Start**, **Restart**, and **Stop / Shutdown** directly from the panel
-  - Supports **Contabo Compute API** and **Biznet GIO (OpenStack Nova API)**
-- **Beszel-Inspired Responsive UI/UX**
+  - **Ultra-lightweight:** Compiles to a single static Linux binary using ~8–10 MB RAM with zero runtime dependencies
+- **Docker Auto-Detect**
+  - Automatically detects `/var/run/docker.sock` when Docker is installed on a VPS
+  - Displays `Running/Total` container badge on the server card and a detail view with container **Name**, **Image**, **Status**, **CPU %**, **RAM**, and **Ports**
+- **Multi-Provider & Multi-Account Power Control**
+  - **Start**, **Restart**, and **Stop / Shutdown** directly from the dashboard with confirmation modals
+  - Supports **Contabo Compute API** and **Biznet GIO** (Portal API v1 & OpenStack Nova)
+  - Supports **multiple accounts** per provider via `CONTABO_ACCOUNTS` and `BIZNET_ACCOUNTS` JSON secrets
+- **Beszel-Inspired Responsive & PWA-Ready UI**
   - **Desktop:** **2×2 grid** displaying all 4 VPS cards in a single view
-  - **Mobile:** **1-column stack**, thumb-friendly action buttons (`44px` min height), bottom-sheet Docker details, and confirmation modals to prevent accidental taps
+  - **Mobile / PWA:** **1-column stack**, sticky header, thumb-friendly `44px` action buttons, bottom-sheet Docker details, and installable as a home-screen app on iOS & Android
 
 ---
 
 ## Architecture
 
-- **VPS Agent (`agent/`):** A single compiled **Go** binary (`vps-agent`) running as a `systemd` service on each Ubuntu VPS (~10–15 MB RAM), pushing metrics over HTTPS every 15 seconds.
-- **Central Panel (`panel/`):** Hosted on **Cloudflare Workers** (Workers Static Assets for the UI + Worker API routes for heartbeats and provider power actions).
-- **Database:** **Cloudflare D1** (SQLite) for storing latest server state and lightweight metric history within the Cloudflare Free Tier.
+- **VPS Agent (`agent/`):** Single compiled **Go** binary (`vps-agent`) running as a `systemd` service on Ubuntu, pushing metrics over HTTPS every **15 seconds**.
+- **Central Panel (`panel/`):** Hosted on **Cloudflare Workers** (Workers Static Assets for the UI + Worker API for heartbeats, auth, and provider power actions).
+- **Database:** **Cloudflare D1** (SQLite) storing server state, Docker snapshots, and power action audit logs within the Cloudflare Free Tier.
+
+---
+
+## Quick Start
+
+### 1. Deploy the Cloudflare Workers Panel
+```bash
+cd panel
+npm install
+npx wrangler login
+npx wrangler d1 create nodedeck-db
+# Copy the returned database_id into panel/wrangler.jsonc
+npm run db:migrate:remote
+```
+
+Set your required secrets (`AGENT_SECRET`, `PANEL_SECRET`, and provider credentials):
+```bash
+npx wrangler secret put AGENT_SECRET
+npx wrangler secret put PANEL_SECRET
+npx wrangler secret put CONTABO_ACCOUNTS
+npx wrangler secret put BIZNET_ACCOUNTS
+npm run deploy
+```
+
+### 2. Install the Go Agent on Ubuntu VPS
+Build the Linux binary from `agent/`:
+```bash
+bash build.sh
+```
+Copy `agent/bin/vps-agent-linux-amd64` and `agent/install-agent.sh` to your VPS, then run:
+```bash
+sed -i 's/\r$//' ~/install-agent.sh
+sudo NODEDECK_SERVER_ID=my_vps \
+     NODEDECK_ENDPOINT=https://your-panel.workers.dev/api/heartbeat \
+     NODEDECK_TOKEN=your_agent_secret \
+     bash ~/install-agent.sh ~/vps-agent-linux-amd64
+```
+
+For full setup details (including single-account options and multi-account JSON formats), see [Deployment.md](docs/Deployment.md).
 
 ---
 
@@ -31,28 +74,11 @@ A lightweight, responsive (Desktop & Mobile), and serverless personal control pa
 
 ```text
 NodeDeck/
+├── agent/                  # Go vps-agent source, tests, build & systemd installer
+├── panel/                  # Cloudflare Workers API, D1 migrations & responsive PWA UI
 ├── docs/
-│   ├── AGENTS.md           # Project rules, stack conventions & security guidelines
-│   └── Implementation.md   # Technical specification, API details & roadmap
-├── panel/
-│   └── index.html          # Beszel-inspired responsive UI prototype (Desktop & Mobile)
-├── .gitignore
+│   ├── AGENTS.md           # Project conventions & security rules
+│   ├── Implementation.md   # Technical specification
+│   └── Deployment.md       # Production deployment guide
 └── README.md
 ```
-
----
-
-## Roadmap Status
-
-- [x] **Phase 0:** Architecture documentation (`docs/AGENTS.md`, `docs/Implementation.md`) & UI prototype (`panel/index.html`)
-- [x] **Phase 1:** Go Agent (`vps-agent`) + Ubuntu `systemd` installer script
-- [x] **Phase 2:** Cloudflare Workers backend + Cloudflare D1 schema + live UI integration
-- [x] **Phase 3:** Power Control integration (**Contabo API** & **Biznet GIO OpenStack API**)
-- [x] **Phase 4:** Security hardening, panel authentication & deployment guide (`docs/Deployment.md`)
-
----
-
-## Documentation
-- [AGENTS.md](docs/AGENTS.md)
-- [Implementation.md](docs/Implementation.md)
-- [Deployment.md](docs/Deployment.md)
