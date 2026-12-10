@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NodeDeck — Multi-VPS Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-pulse-dot { animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  </style>
+</head>
+<body class="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 antialiased selection:bg-emerald-500/20">
+
+  <!-- Top Navigation Bar (Sticky on Mobile & Desktop) -->
+  <header class="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900">
+          <svg class="h-5 w-5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-semibold tracking-tight sm:text-lg">NodeDeck</h1>
+          <p class="hidden text-xs text-zinc-500 dark:text-zinc-400 sm:block">Personal Multi-VPS Monitor &amp; Power Control</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Global Online Summary -->
+        <div id="global-status-pill" class="flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+          <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse-dot"></span>
+          <span id="online-count-text" class="tabular-nums">3/4 Online</span>
+        </div>
+
+        <!-- Refresh Button -->
+        <button onclick="simulateRefresh()" title="Refresh Metrics" class="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-100 active:scale-95 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800">
+          <svg id="refresh-icon" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+
+        <!-- Theme Toggle -->
+        <button onclick="toggleTheme()" title="Toggle Dark/Light Mode" class="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-100 active:scale-95 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800">
+          <svg class="hidden h-4 w-4 dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg class="block h-4 w-4 dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content: 2x2 Grid on Desktop, 1 Column Stack on Mobile -->
+  <main class="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-7">
+    <div id="vps-grid" class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
+      <!-- Cards rendered by JS -->
+    </div>
+
+    <footer class="mt-6 flex flex-col items-center justify-between gap-2 border-t border-zinc-200/70 pt-4 text-xs text-zinc-500 dark:border-zinc-800/70 dark:text-zinc-500 sm:flex-row">
+      <span>Agent Polling: 3s &bull; Mode: Prototype UI (Mock Data)</span>
+      <span id="last-sync-text" class="tabular-nums">Last sync: just now</span>
+    </footer>
+  </main>
+
+  <!-- Docker Detail Modal / Bottom Sheet on Mobile -->
+  <div id="docker-modal" class="fixed inset-0 z-40 hidden items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4" onclick="closeDockerModal(event)">
+    <div class="w-full max-w-2xl rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:rounded-2xl" onclick="event.stopPropagation()">
+      <div class="mb-4 flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-800">
+        <div class="flex items-center gap-2.5">
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500">
+            <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M13.98 11.08h2.12v2.12h-2.12zm-2.92 0h2.12v2.12h-2.12zm-2.92 0h2.12v2.12H8.14zm-2.92 0h2.12v2.12H5.22zm2.92-2.92h2.12v2.12H8.14zm2.92 0h2.12v2.12h-2.12zm2.92 0h2.12v2.12h-2.12zm-2.92-2.92h2.12v2.12h-2.12zm11.66 6.53c-.56-.37-1.84-.5-2.83-.28-.12-.95-.65-1.78-1.57-2.46l-.53-.38-.38.53c-.48.68-.62 1.82-.28 2.75.23.62.66 1.15 1.24 1.52-.44.24-1.05.38-1.77.38H2.24l-.07.56c-.18 1.52.14 3.04.93 4.35 1.07 1.77 2.86 2.83 5.04 2.98 4.46.31 8.59-1.74 10.67-5.94.75.04 2.38.01 3.22-1.58.05-.09.42-.8.42-.8l-.75-.53z"/>
+            </svg>
+          </span>
+          <div>
+            <h2 id="docker-modal-title" class="text-base font-semibold">Docker Containers</h2>
+            <p id="docker-modal-subtitle" class="text-xs text-zinc-500 dark:text-zinc-400">Auto-detected via /var/run/docker.sock</p>
+          </div>
+        </div>
+        <button onclick="closeDockerModal()" class="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="docker-container-list" class="max-h-[65vh] space-y-2.5 overflow-y-auto pr-1">
+        <!-- Containers rendered by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Power Action Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4 backdrop-blur-xs" onclick="closeConfirmModal(event)">
+    <div class="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900" onclick="event.stopPropagation()">
+      <h3 id="confirm-title" class="text-base font-semibold">Konfirmasi Aksi</h3>
+      <p id="confirm-desc" class="mt-2 text-sm text-zinc-600 dark:text-zinc-400"></p>
+      <div class="mt-5 grid grid-cols-2 gap-3">
+        <button onclick="closeConfirmModal()" class="h-11 rounded-xl border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+          Batal
+        </button>
+        <button id="confirm-execute-btn" class="h-11 rounded-xl px-4 text-sm font-semibold text-white transition active:scale-[0.98]">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-50 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg dark:border-zinc-700 dark:bg-zinc-800">
+    <span id="toast-dot" class="h-2 w-2 rounded-full bg-emerald-400"></span>
+    <span id="toast-msg"></span>
+  </div>
+
+  <script>
+    const servers = [
+      {
+        id: 'biznet-prod-01',
+        name: 'biznet-prod-01',
+        provider: 'Biznet GIO',
+        ip: '103.150.xxx.12',
+        online: true,
+        uptime: '14d 6h 22m',
+        ram: { used: 3.4, total: 8.0 },
+        disk: { used: 42, total: 100 },
+        net: { rxRate: '1.24 MB/s', txRate: '480 KB/s', rxTotal: '142 GB', txTotal: '89 GB' },
+        docker: {
+          available: true,
+          running: 4,
+          total: 5,
+          containers: [
+            { name: 'nginx-proxy', image: 'nginx:alpine', state: 'running', status: 'Up 14 days', cpu: '0.4%', mem: '32 MB', ports: '80, 443' },
+            { name: 'api-backend', image: 'node:20-alpine', state: 'running', status: 'Up 5 days', cpu: '4.2%', mem: '410 MB', ports: '3000' },
+            { name: 'postgres-main', image: 'postgres:16', state: 'running', status: 'Up 14 days', cpu: '1.8%', mem: '680 MB', ports: '5432' },
+            { name: 'redis-cache', image: 'redis:7-alpine', state: 'running', status: 'Up 14 days', cpu: '0.3%', mem: '48 MB', ports: '6379' },
+            { name: 'certbot-renew', image: 'certbot/certbot', state: 'exited', status: 'Exited (0) 2d ago', cpu: '0.0%', mem: '0 MB', ports: '-' },
+          ]
+        }
+      },
+      {
+        id: 'biznet-app-02',
+        name: 'biznet-app-02',
+        provider: 'Biznet GIO',
+        ip: '103.150.xxx.45',
+        online: true,
+        uptime: '7d 18h 05m',
+        ram: { used: 2.9, total: 4.0 },
+        disk: { used: 68, total: 80 },
+        net: { rxRate: '620 KB/s', txRate: '310 KB/s', rxTotal: '64 GB', txTotal: '51 GB' },
+        docker: {
+          available: true,
+          running: 2,
+          total: 2,
+          containers: [
+            { name: 'portainer-agent', image: 'portainer/agent:latest', state: 'running', status: 'Up 7 days', cpu: '0.2%', mem: '24 MB', ports: '9001' },
+            { name: 'laravel-worker', image: 'php:8.3-fpm', state: 'running', status: 'Up 2 days', cpu: '2.1%', mem: '290 MB', ports: '9000' },
+          ]
+        }
+      },
+      {
+        id: 'contabo-db-01',
+        name: 'contabo-db-01',
+        provider: 'Contabo',
+        ip: '167.86.xxx.104',
+        online: true,
+        uptime: '32d 11h 40m',
+        ram: { used: 11.2, total: 16.0 },
+        disk: { used: 185, total: 400 },
+        net: { rxRate: '2.85 MB/s', txRate: '1.10 MB/s', rxTotal: '612 GB', txTotal: '405 GB' },
+        docker: { available: false }
+      },
+      {
+        id: 'contabo-dev-02',
+        name: 'contabo-dev-02',
+        provider: 'Contabo',
+        ip: '167.86.xxx.219',
+        online: false,
+        uptime: 'Offline',
+        ram: { used: 0, total: 8.0 },
+        disk: { used: 34, total: 200 },
+        net: { rxRate: '0 KB/s', txRate: '0 KB/s', rxTotal: '18 GB', txTotal: '12 GB' },
+        docker: { available: false }
+      }
+    ];
+
+    function getBarColor(pct) {
+      if (pct >= 85) return 'bg-rose-500';
+      if (pct >= 70) return 'bg-amber-500';
+      return 'bg-emerald-500';
+    }
+
+    function getProviderBadge(provider) {
+      if (provider === 'Biznet GIO') {
+        return 'border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400';
+      }
+      return 'border-indigo-500/25 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400';
+    }
+
+    function renderServers() {
+      const grid = document.getElementById('vps-grid');
+      const onlineCount = servers.filter(s => s.online).length;
+      document.getElementById('online-count-text').textContent = `${onlineCount}/${servers.length} Online`;
+
+      grid.innerHTML = servers.map(s => {
+        const ramPct = s.online ? Math.round((s.ram.used / s.ram.total) * 100) : 0;
+        const diskPct = Math.round((s.disk.used / s.disk.total) * 100);
+
+        const dockerSection = s.docker && s.docker.available
+          ? `
+            <button onclick="openDockerModal('${s.id}')" class="mt-3 flex w-full items-center justify-between rounded-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-left text-xs transition hover:border-sky-500/40 hover:bg-sky-500/5 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-sky-500/40">
+              <div class="flex items-center gap-2">
+                <span class="h-2 w-2 rounded-full bg-sky-500"></span>
+                <span class="font-medium text-zinc-700 dark:text-zinc-200">Docker</span>
+                <span class="tabular-nums text-zinc-500 dark:text-zinc-400">${s.docker.running}/${s.docker.total} Running</span>
+              </div>
+              <span class="font-medium text-sky-600 dark:text-sky-400">Lihat Detail &rarr;</span>
+            </button>
+          `
+          : `
+            <div class="mt-3 flex items-center justify-between rounded-xl border border-dashed border-zinc-200/70 px-3 py-2 text-xs text-zinc-400 dark:border-zinc-800/70 dark:text-zinc-600">
+              <span>Docker tidak terpasang</span>
+              <span>OS Native</span>
+            </div>
+          `;
+
+        return `
+          <article class="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs transition hover:border-zinc-300 dark:border-zinc-800/90 dark:bg-zinc-900/75 dark:hover:border-zinc-700 sm:p-5">
+            <div>
+              <!-- Card Header -->
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="h-2.5 w-2.5 shrink-0 rounded-full ${s.online ? 'bg-emerald-500 animate-pulse-dot' : 'bg-zinc-400 dark:bg-zinc-600'}"></span>
+                    <h2 class="truncate text-base font-semibold tracking-tight">${s.name}</h2>
+                  </div>
+                  <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                    <span class="font-mono">${s.ip}</span>
+                    <span>&bull;</span>
+                    <span class="tabular-nums">${s.online ? 'Up ' + s.uptime : 'Power Off'}</span>
+                  </div>
+                </div>
+                <span class="shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium ${getProviderBadge(s.provider)}">
+                  ${s.provider}
+                </span>
+              </div>
+
+              <!-- Metrics (Beszel-style) -->
+              <div class="mt-4 space-y-3">
+                <!-- RAM -->
+                <div>
+                  <div class="mb-1 flex items-center justify-between text-xs">
+                    <span class="font-medium text-zinc-600 dark:text-zinc-300">RAM</span>
+                    <span class="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+                      ${s.online ? `${s.ram.used.toFixed(1)} / ${s.ram.total.toFixed(1)} GB (${ramPct}%)` : `0 / ${s.ram.total.toFixed(1)} GB (Offline)`}
+                    </span>
+                  </div>
+                  <div class="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                    <div class="h-full rounded-full transition-all duration-500 ${getBarColor(ramPct)}" style="width: ${ramPct}%"></div>
+                  </div>
+                </div>
+
+                <!-- Disk -->
+                <div>
+                  <div class="mb-1 flex items-center justify-between text-xs">
+                    <span class="font-medium text-zinc-600 dark:text-zinc-300">Disk (/)</span>
+                    <span class="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+                      ${s.disk.used} / ${s.disk.total} GB (${diskPct}%)
+                    </span>
+                  </div>
+                  <div class="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                    <div class="h-full rounded-full transition-all duration-500 ${getBarColor(diskPct)}" style="width: ${diskPct}%"></div>
+                  </div>
+                </div>
+
+                <!-- Bandwidth -->
+                <div class="grid grid-cols-2 gap-2 pt-0.5">
+                  <div class="rounded-xl border border-zinc-200/70 bg-zinc-50 px-3 py-2 dark:border-zinc-800/80 dark:bg-zinc-950/50">
+                    <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Bandwidth &darr; RX</div>
+                    <div class="mt-0.5 font-mono text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">${s.net.rxRate}</div>
+                  </div>
+                  <div class="rounded-xl border border-zinc-200/70 bg-zinc-50 px-3 py-2 dark:border-zinc-800/80 dark:bg-zinc-950/50">
+                    <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Bandwidth &uarr; TX</div>
+                    <div class="mt-0.5 font-mono text-xs font-semibold tabular-nums text-sky-600 dark:text-sky-400">${s.net.txRate}</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Docker Auto-detect Section -->
+              ${dockerSection}
+            </div>
+
+            <!-- Action Buttons (Min 44px height for mobile thumb comfort) -->
+            <div class="mt-4 grid grid-cols-3 gap-2 border-t border-zinc-200/70 pt-3.5 dark:border-zinc-800/80">
+              <button
+                onclick="askPowerAction('${s.id}', 'start')"
+                ${s.online ? 'disabled' : ''}
+                class="flex h-11 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition ${
+                  s.online
+                    ? 'cursor-not-allowed border-zinc-200/60 bg-zinc-100 text-zinc-400 dark:border-zinc-800/60 dark:bg-zinc-800/40 dark:text-zinc-600'
+                    : 'border-emerald-500/30 bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/25 active:scale-[0.98] dark:text-emerald-400'
+                }">
+                Start
+              </button>
+
+              <button
+                onclick="askPowerAction('${s.id}', 'restart')"
+                ${!s.online ? 'disabled' : ''}
+                class="flex h-11 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition ${
+                  !s.online
+                    ? 'cursor-not-allowed border-zinc-200/60 bg-zinc-100 text-zinc-400 dark:border-zinc-800/60 dark:bg-zinc-800/40 dark:text-zinc-600'
+                    : 'border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 active:scale-[0.98] dark:text-amber-400'
+                }">
+                Restart
+              </button>
+
+              <button
+                onclick="askPowerAction('${s.id}', 'stop')"
+                ${!s.online ? 'disabled' : ''}
+                class="flex h-11 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition ${
+                  !s.online
+                    ? 'cursor-not-allowed border-zinc-200/60 bg-zinc-100 text-zinc-400 dark:border-zinc-800/60 dark:bg-zinc-800/40 dark:text-zinc-600'
+                    : 'border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 active:scale-[0.98] dark:text-rose-400'
+                }">
+                Stop
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openDockerModal(serverId) {
+      const server = servers.find(s => s.id === serverId);
+      if (!server || !server.docker || !server.docker.available) return;
+
+      document.getElementById('docker-modal-title').textContent = `Docker — ${server.name}`;
+      document.getElementById('docker-modal-subtitle').textContent = `${server.docker.running} dari ${server.docker.total} container berjalan`;
+
+      const list = document.getElementById('docker-container-list');
+      list.innerHTML = server.docker.containers.map(c => {
+        const isRunning = c.state === 'running';
+        return `
+          <div class="rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="h-2 w-2 rounded-full ${isRunning ? 'bg-emerald-500' : 'bg-zinc-400'}"></span>
+                  <span class="truncate text-sm font-semibold">${c.name}</span>
+                </div>
+                <div class="mt-0.5 truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">${c.image}</div>
+              </div>
+              <span class="rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                isRunning
+                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+              }">${c.status}</span>
+            </div>
+            <div class="mt-2.5 grid grid-cols-3 gap-2 border-t border-zinc-200/70 pt-2 text-[11px] dark:border-zinc-800/80">
+              <div><span class="text-zinc-500">CPU:</span> <span class="font-mono font-medium tabular-nums">${c.cpu}</span></div>
+              <div><span class="text-zinc-500">RAM:</span> <span class="font-mono font-medium tabular-nums">${c.mem}</span></div>
+              <div class="truncate"><span class="text-zinc-500">Port:</span> <span class="font-mono font-medium tabular-nums">${c.ports}</span></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const modal = document.getElementById('docker-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDockerModal(e) {
+      if (e && e.target !== e.currentTarget) return;
+      const modal = document.getElementById('docker-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    let pendingAction = null;
+
+    function askPowerAction(serverId, action) {
+      const server = servers.find(s => s.id === serverId);
+      if (!server) return;
+      pendingAction = { serverId, action };
+
+      const labels = { start: 'Start', restart: 'Restart', stop: 'Stop (Shutdown)' };
+      const btnColors = {
+        start: 'bg-emerald-600 hover:bg-emerald-500',
+        restart: 'bg-amber-600 hover:bg-amber-500',
+        stop: 'bg-rose-600 hover:bg-rose-500',
+      };
+
+      document.getElementById('confirm-title').textContent = `${labels[action]} ${server.name}?`;
+      document.getElementById('confirm-desc').textContent =
+        `Perintah ${labels[action].toUpperCase()} akan dikirim melalui API ${server.provider}. Pastikan tidak ada proses penting yang terganggu.`;
+
+      const btn = document.getElementById('confirm-execute-btn');
+      btn.className = `h-11 rounded-xl px-4 text-sm font-semibold text-white transition active:scale-[0.98] ${btnColors[action]}`;
+      btn.onclick = executePowerAction;
+
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal(e) {
+      if (e && e.target !== e.currentTarget) return;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingAction = null;
+    }
+
+    function executePowerAction() {
+      if (!pendingAction) return;
+      const { serverId, action } = pendingAction;
+      const server = servers.find(s => s.id === serverId);
+      closeConfirmModal();
+
+      if (action === 'start') {
+        server.online = true;
+        server.uptime = '0d 0h 01m';
+        server.ram.used = 1.2;
+        server.net.rxRate = '120 KB/s';
+        server.net.txRate = '45 KB/s';
+        showToast(`${server.name} dinyalakan via ${server.provider} API`);
+      } else if (action === 'stop') {
+        server.online = false;
+        server.uptime = 'Offline';
+        server.ram.used = 0;
+        server.net.rxRate = '0 KB/s';
+        server.net.txRate = '0 KB/s';
+        showToast(`${server.name} dimatikan via ${server.provider} API`);
+      } else if (action === 'restart') {
+        server.uptime = '0d 0h 01m';
+        showToast(`Perintah Restart dikirim ke ${server.name}`);
+      }
+
+      renderServers();
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3000);
+    }
+
+    function simulateRefresh() {
+      const icon = document.getElementById('refresh-icon');
+      icon.classList.add('animate-spin');
+      setTimeout(() => {
+        icon.classList.remove('animate-spin');
+        document.getElementById('last-sync-text').textContent = `Last sync: ${new Date().toLocaleTimeString('id-ID')}`;
+        showToast('Metrik 4 VPS diperbarui');
+      }, 450);
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    renderServers();
+  </script>
+</body>
+</html>

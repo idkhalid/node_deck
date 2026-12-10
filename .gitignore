@@ -1,0 +1,21 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Cloudflare Workers / Wrangler
+.wrangler/
+node_modules/
+dist/
+
+# Go build artifacts
+agent/bin/
+*.exe
+vps-agent
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
