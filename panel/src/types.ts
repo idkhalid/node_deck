@@ -1,4 +1,6 @@
-export interface Env {
+import type { ProviderSecrets } from "./providers/types";
+
+export interface Env extends ProviderSecrets {
   DB: D1Database;
   ASSETS: Fetcher;
   AGENT_SECRET?: string;

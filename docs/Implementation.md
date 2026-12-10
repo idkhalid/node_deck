@@ -182,9 +182,9 @@ NEO Cloud runs on **OpenStack**, supporting:
 - [x] Connect `panel/index.html` to live `/api/servers` polling.
 
 ### Phase 3 — Provider Power Control
-- [ ] Implement `ContaboProvider` (OAuth2 token fetch + Start/Shutdown/Restart).
-- [ ] Implement `BiznetGioProvider` (OpenStack Keystone auth + Nova Start/Stop/Reboot).
-- [ ] Wire `POST /api/servers/:id/power` to the UI confirmation modal.
+- [x] Implement `ContaboProvider` (OAuth2 token fetch + Start/Shutdown/Restart).
+- [x] Implement `BiznetGioProvider` (OpenStack Keystone auth + Nova Start/Stop/Reboot).
+- [x] Wire `POST /api/servers/:id/power` to the UI confirmation modal.
 
 ### Phase 4 — Hardening & Deployment
 - [ ] Add panel authentication (Cloudflare Access or token/session login).

@@ -1,6 +1,19 @@
 # Local development secrets for Wrangler (`wrangler dev`)
-# Copy this file to `.dev.vars` (which is gitignored) and set strong random values.
+# Copy this file to `.dev.vars` (which is gitignored) and set real values.
 
 AGENT_SECRET=change-me-to-a-strong-random-token
 # Optional: protect dashboard & power endpoints (leave empty to disable in local dev)
 PANEL_SECRET=
+
+# Contabo Compute API (OAuth2 Client Credentials)
+CONTABO_CLIENT_ID=
+CONTABO_CLIENT_SECRET=
+CONTABO_API_USER=
+CONTABO_API_PASSWORD=
+
+# Biznet GIO NEO Cloud (OpenStack Keystone & Nova)
+BIZNET_AUTH_URL=https://keystone.neo.id/v3/auth/tokens
+BIZNET_NOVA_URL=
+BIZNET_USERNAME=
+BIZNET_PASSWORD=
+BIZNET_PROJECT_ID=

@@ -8,7 +8,8 @@
     "types": "wrangler types",
     "db:migrate:local": "wrangler d1 migrations apply nodedeck-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply nodedeck-db --remote",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "esbuild test/providers.test.ts --bundle --platform=node --format=esm --outfile=.wrangler/providers.test.mjs && node --test .wrangler/providers.test.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250503.0",

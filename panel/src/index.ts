@@ -1,4 +1,5 @@
 import { verifyBearerToken } from "./auth";
+import { dispatchPowerAction, type PowerAction } from "./providers";
 import type { Env, HeartbeatPayload, ServerRow } from "./types";
 
 const ONLINE_THRESHOLD_MS = 45_000;
@@ -103,7 +104,7 @@ async function handlePowerAction(request: Request, env: Env, serverId: string): 
     return jsonResponse({ error: "Invalid JSON body" }, 400);
   }
 
-  const action = body.action ?? "";
+  const action = (body.action ?? "") as PowerAction;
   if (!VALID_POWER_ACTIONS.has(action)) {
     return jsonResponse({ error: "Invalid action. Must be start, restart, or stop." }, 400);
   }
@@ -118,21 +119,88 @@ async function handlePowerAction(request: Request, env: Env, serverId: string): 
     return jsonResponse({ error: "Server not found" }, 404);
   }
 
+  let result;
+  try {
+    result = await dispatchPowerAction(server.provider, server.provider_instance_id, action, env);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Unknown provider error";
+    result = { ok: false, status: 502, message: msg };
+  }
+
   const nowIso = new Date().toISOString();
   await env.DB.prepare(
     `INSERT INTO action_logs (server_id, action, status, message, created_at)
-     VALUES (?1, ?2, 'pending_phase3', ?3, ?4)`
+     VALUES (?1, ?2, ?3, ?4, ?5)`
   )
-    .bind(server.id, action, `Provider '${server.provider}' adapter not yet configured (Phase 3)`, nowIso)
+    .bind(server.id, action, result.ok ? "success" : "error", result.message, nowIso)
     .run();
 
   return jsonResponse(
     {
-      ok: false,
-      message: `Power control (${action}) for '${server.provider}' will be enabled in Phase 3.`,
+      ok: result.ok,
+      server_id: server.id,
+      action,
+      message: result.message,
     },
-    501
+    result.ok ? 200 : result.status || 502
   );
+}
+
+async function handleUpdateServerConfig(
+  request: Request,
+  env: Env,
+  serverId: string
+): Promise<Response> {
+  if (!checkPanelAuth(request, env)) {
+    return jsonResponse({ error: "Unauthorized" }, 401);
+  }
+
+  let body: {
+    name?: string;
+    provider?: string;
+    provider_instance_id?: string;
+    ip_masked?: string;
+  };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return jsonResponse({ error: "Invalid JSON body" }, 400);
+  }
+
+  const existing = await env.DB.prepare(
+    `SELECT id, name, provider, provider_instance_id, ip_masked FROM servers WHERE id = ?1`
+  )
+    .bind(serverId)
+    .first<Pick<ServerRow, "id" | "name" | "provider" | "provider_instance_id" | "ip_masked">>();
+
+  if (!existing) {
+    return jsonResponse({ error: "Server not found" }, 404);
+  }
+
+  const nextName = body.name?.trim() || existing.name;
+  const nextProvider = body.provider?.trim().toLowerCase() || existing.provider;
+  const nextInstanceId =
+    body.provider_instance_id !== undefined
+      ? body.provider_instance_id.trim()
+      : existing.provider_instance_id;
+  const nextIp = body.ip_masked !== undefined ? body.ip_masked.trim() : existing.ip_masked;
+
+  await env.DB.prepare(
+    `UPDATE servers
+     SET name = ?1, provider = ?2, provider_instance_id = ?3, ip_masked = ?4
+     WHERE id = ?5`
+  )
+    .bind(nextName, nextProvider, nextInstanceId, nextIp, serverId)
+    .run();
+
+  return jsonResponse({
+    ok: true,
+    id: serverId,
+    name: nextName,
+    provider: nextProvider,
+    provider_instance_id: nextInstanceId,
+    ip_masked: nextIp,
+  });
 }
 
 export default {
@@ -155,6 +223,11 @@ export default {
     const powerMatch = pathname.match(/^\/api\/servers\/([^/]+)\/power$/);
     if (powerMatch && request.method === "POST") {
       return handlePowerAction(request, env, decodeURIComponent(powerMatch[1]));
+    }
+
+    const serverMatch = pathname.match(/^\/api\/servers\/([^/]+)$/);
+    if (serverMatch && request.method === "PATCH") {
+      return handleUpdateServerConfig(request, env, decodeURIComponent(serverMatch[1]));
     }
 
     return env.ASSETS.fetch(request);
