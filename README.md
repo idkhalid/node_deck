@@ -48,10 +48,11 @@ NodeDeck/
 - [x] **Phase 1:** Go Agent (`vps-agent`) + Ubuntu `systemd` installer script
 - [x] **Phase 2:** Cloudflare Workers backend + Cloudflare D1 schema + live UI integration
 - [x] **Phase 3:** Power Control integration (**Contabo API** & **Biznet GIO OpenStack API**)
-- [ ] **Phase 4:** Security hardening, panel authentication & full deployment
+- [x] **Phase 4:** Security hardening, panel authentication & deployment guide (`docs/Deployment.md`)
 
 ---
 
 ## Documentation
 - [AGENTS.md](docs/AGENTS.md)
 - [Implementation.md](docs/Implementation.md)
+- [Deployment.md](docs/Deployment.md)

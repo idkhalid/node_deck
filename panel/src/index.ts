@@ -82,6 +82,7 @@ async function handleGetServers(request: Request, env: Env): Promise<Response> {
       id: row.id,
       name: row.name,
       provider: row.provider,
+      provider_instance_id: row.provider_instance_id,
       ip_masked: row.ip_masked || "-",
       online,
       last_seen_at: row.last_seen_at,
@@ -210,6 +211,13 @@ export default {
 
     if (pathname === "/api/health" && request.method === "GET") {
       return jsonResponse({ ok: true, service: "nodedeck-panel" });
+    }
+
+    if (pathname === "/api/auth/verify" && request.method === "POST") {
+      if (!checkPanelAuth(request, env)) {
+        return jsonResponse({ ok: false, error: "Invalid panel token" }, 401);
+      }
+      return jsonResponse({ ok: true });
     }
 
     if (pathname === "/api/heartbeat" && request.method === "POST") {

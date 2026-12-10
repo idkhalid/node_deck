@@ -187,6 +187,6 @@ NEO Cloud runs on **OpenStack**, supporting:
 - [x] Wire `POST /api/servers/:id/power` to the UI confirmation modal.
 
 ### Phase 4 — Hardening & Deployment
-- [ ] Add panel authentication (Cloudflare Access or token/session login).
-- [ ] Configure Wrangler Secrets for all tokens and provider credentials.
+- [x] Add panel authentication (token unlock modal + `/api/auth/verify`, compatible with Cloudflare Access).
+- [x] Document Wrangler Secrets setup for all tokens and provider credentials (`docs/Deployment.md`).
 - [ ] Deploy `vps-agent` to all 4 Ubuntu VPS instances and verify live monitoring + power actions.

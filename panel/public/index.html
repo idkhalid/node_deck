@@ -127,6 +127,53 @@
     </div>
   </div>
 
+  <!-- Server Settings Modal -->
+  <div id="config-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4 backdrop-blur-xs" onclick="closeConfigModal(event)">
+    <div class="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900" onclick="event.stopPropagation()">
+      <h3 class="text-base font-semibold">Server Settings</h3>
+      <p id="config-server-id" class="mt-0.5 font-mono text-xs text-zinc-500 dark:text-zinc-400"></p>
+      <form onsubmit="saveServerConfig(event)" class="mt-4 space-y-3">
+        <div>
+          <label class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300">Display Name</label>
+          <input id="cfg-name" type="text" required class="h-10 w-full rounded-xl border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300">Provider</label>
+          <select id="cfg-provider" class="h-10 w-full rounded-xl border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950">
+            <option value="biznetgio">Biznet GIO</option>
+            <option value="contabo">Contabo</option>
+            <option value="unknown">Other / Unconfigured</option>
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300">Provider Instance ID</label>
+          <input id="cfg-instance-id" type="text" placeholder="e.g. 12345 or OpenStack UUID" class="h-10 w-full rounded-xl border border-zinc-300 bg-white px-3 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300">Display IP (Masked)</label>
+          <input id="cfg-ip" type="text" placeholder="e.g. 103.150.xxx.12" class="h-10 w-full rounded-xl border border-zinc-300 bg-white px-3 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950" />
+        </div>
+        <div class="grid grid-cols-2 gap-3 pt-2">
+          <button type="button" onclick="closeConfigModal()" class="h-11 rounded-xl border border-zinc-200 bg-white text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Cancel</button>
+          <button type="submit" class="h-11 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-500">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Panel Auth Unlock Modal -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+      <h3 class="text-base font-semibold">Unlock NodeDeck</h3>
+      <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Enter your <code class="rounded bg-zinc-200 px-1 dark:bg-zinc-800">PANEL_SECRET</code> token to access this dashboard.</p>
+      <form onsubmit="submitPanelAuth(event)" class="mt-4 space-y-3">
+        <input id="auth-token-input" type="password" required placeholder="Panel Bearer Token" class="h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
+        <p id="auth-error" class="hidden text-xs text-rose-500">Invalid token. Please try again.</p>
+        <button type="submit" class="h-11 w-full rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-500">Unlock</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-50 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg dark:border-zinc-700 dark:bg-zinc-800">
     <span id="toast-dot" class="h-2 w-2 rounded-full bg-emerald-400"></span>
@@ -215,6 +262,12 @@
     let currentServers = [];
     let isDemoMode = false;
     let pendingAction = null;
+    let editingServerId = null;
+
+    function getAuthHeaders(extra = {}) {
+      const token = sessionStorage.getItem('nodedeck_panel_token');
+      return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
+    }
 
     function formatBytes(bytes, decimals = 1) {
       if (!bytes || bytes <= 0) return '0 B';
@@ -260,7 +313,11 @@
       if (manual) icon.classList.add('animate-spin');
 
       try {
-        const res = await fetch('/api/servers', { cache: 'no-store' });
+        const res = await fetch('/api/servers', { cache: 'no-store', headers: getAuthHeaders() });
+        if (res.status === 401) {
+          openAuthModal();
+          return;
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         isDemoMode = false;
@@ -347,9 +404,17 @@
                     <span class="tabular-nums">${s.online ? 'Up ' + formatUptime(m.uptime_seconds) : 'Power Off'}</span>
                   </div>
                 </div>
-                <span class="shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium ${prov.cls}">
-                  ${prov.label}
-                </span>
+                <div class="flex items-center gap-1.5">
+                  <span class="shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium ${prov.cls}">
+                    ${prov.label}
+                  </span>
+                  <button onclick="openConfigModal('${s.id}')" title="Server Settings" class="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200">
+                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                  </button>
+                </div>
               </div>
 
               <div class="mt-4 space-y-3">
@@ -497,7 +562,7 @@
       try {
         const res = await fetch(`/api/servers/${encodeURIComponent(serverId)}/power`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ action }),
         });
         const data = await res.json();
@@ -505,6 +570,86 @@
       } catch {
         showToast('Failed to send power command');
       }
+    }
+
+    function openConfigModal(serverId) {
+      const server = currentServers.find(s => s.id === serverId);
+      if (!server) return;
+      editingServerId = serverId;
+      document.getElementById('config-server-id').textContent = `ID: ${server.id}`;
+      document.getElementById('cfg-name').value = server.name || server.id;
+      document.getElementById('cfg-provider').value = server.provider || 'unknown';
+      document.getElementById('cfg-instance-id').value = server.provider_instance_id || '';
+      document.getElementById('cfg-ip').value = server.ip_masked === '-' ? '' : (server.ip_masked || '');
+      const modal = document.getElementById('config-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfigModal(e) {
+      if (e && e.target !== e.currentTarget) return;
+      const modal = document.getElementById('config-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editingServerId = null;
+    }
+
+    async function saveServerConfig(e) {
+      e.preventDefault();
+      if (!editingServerId) return;
+      const payload = {
+        name: document.getElementById('cfg-name').value,
+        provider: document.getElementById('cfg-provider').value,
+        provider_instance_id: document.getElementById('cfg-instance-id').value,
+        ip_masked: document.getElementById('cfg-ip').value,
+      };
+      if (isDemoMode) {
+        const s = currentServers.find(x => x.id === editingServerId);
+        if (s) Object.assign(s, payload);
+        closeConfigModal();
+        renderServers();
+        showToast('[Demo] Server settings updated');
+        return;
+      }
+      try {
+        const res = await fetch(`/api/servers/${encodeURIComponent(editingServerId)}`, {
+          method: 'PATCH',
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error('Update failed');
+        closeConfigModal();
+        showToast('Server settings saved');
+        fetchServers(false);
+      } catch {
+        showToast('Failed to save server settings');
+      }
+    }
+
+    function openAuthModal() {
+      const modal = document.getElementById('auth-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    async function submitPanelAuth(e) {
+      e.preventDefault();
+      const token = document.getElementById('auth-token-input').value.trim();
+      const errEl = document.getElementById('auth-error');
+      errEl.classList.add('hidden');
+      const res = await fetch('/api/auth/verify', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        errEl.classList.remove('hidden');
+        return;
+      }
+      sessionStorage.setItem('nodedeck_panel_token', token);
+      const modal = document.getElementById('auth-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      fetchServers(false);
     }
 
     function showToast(msg) {
